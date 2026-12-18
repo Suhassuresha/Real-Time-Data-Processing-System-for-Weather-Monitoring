@@ -1,84 +1,62 @@
-# Weather Monitoring Application
+# Real-Time Weather Monitoring
 
-## Overview
-The Weather Monitoring Application is a full-stack application that provides real-time weather data and alerts. It allows users to configure thresholds for weather conditions and visualize trends over time.
+A Flask and SQLite project that fetches current weather from OpenWeatherMap for six Indian cities, stores daily summaries, and exposes JSON endpoints for current conditions, summaries, alerts, and trends.
 
-## Table of Contents
-1. [Installation](#installation)
-2. [Dependencies](#dependencies)
-3. [Configuration](#configuration)
-4. [Usage](#usage)
-5. [Run the Application](#run-the-application)
+## Features
 
-## Installation
-To set up the project, clone the repository and install the necessary dependencies.
+- Fetch current temperature, feels-like temperature, humidity, wind speed, and conditions.
+- Store weather summaries in SQLite through SQLAlchemy models.
+- Calculate daily aggregates and return stored alert and trend data.
+- Run a background fetch loop at a configurable interval.
 
-```bash
-   git clone https://github.com/Suhassuresha/Real-Time-Data-Processing-System-for-Weather-Monitoring.git
-   cd weather-monitoring-app
-   ```
+## Requirements and setup
 
-## Dependencies
-- **Python**: Version 3.6 or higher
-- **Flask**: Web framework for Python
-- **SQLite**: Database for storing weather data
-- **Requests**: For making HTTP requests to external APIs
-- **Matplotlib**: For generating visualizations of weather data
-
+Requirements: Python, pip, and an OpenWeatherMap API key.
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/Suhassuresha/Real-Time-Data-Processing-System-for-Weather-Monitoring.git
+cd Real-Time-Data-Processing-System-for-Weather-Monitoring
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install Flask Flask-SQLAlchemy Flask-Migrate Flask-Cors python-dotenv requests
 ```
-## Configuration
-Ensure your environment variables are set up correctly. The application requires a .env file in the root directory for configuration.
 
-## Usage
-To use this application, follow these steps:
+Set configuration in your environment (or a local `.env` file):
 
-Start the database and any required services (if applicable).
-Configure your weather monitoring settings as needed.
-   - Make sure to have the required database set up (SQLite used in this application).
+```dotenv
+API_KEY=your_openweathermap_api_key
+DATABASE_URL=sqlite:///realdata.db
+FETCH_INTERVAL=300
+```
 
-## Run the Application
-Run the application using the following command:
-   ```bash
-   flask run
-   ```
+Keep API keys private and do not commit them. `FETCH_INTERVAL` is in seconds; the default is 300 seconds.
 
-## Design Choices
-- **Frameworks Used**: The backend is built using Flask, allowing for a lightweight and flexible structure.
-- **Database**: SQLite is used for simplicity and ease of use during development. In production, consider migrating to a more robust database like PostgreSQL.
-- **API Integration**: The application uses OpenWeatherMap API to fetch weather data.
+## Run
 
+The Python files use package-relative imports. Rename the cloned directory to a valid Python package name, then run it from the parent directory:
 
-## Web Server Methods
-The following methods are implemented in the web server:
+```bash
+mv Real-Time-Data-Processing-System-for-Weather-Monitoring weather_monitoring
+python -m weather_monitoring.app
+```
 
-1. GET /weather_summary
-Description: Fetches the current weather summary data.
-Response: JSON object containing the current weather details.
-2. GET /daily_summary
-Description: Retrieves daily weather summaries, including averages, maximum, and minimum temperatures.
-Response: JSON object with summary statistics.
-3. GET /check_alerts
-Description: Fetches the configured user-defined alerts based on weather thresholds.
-Response: JSON object containing the list of alerts.
-4. GET /weather_trends
-Description: Returns weather trends based on historical data.
-Response: JSON object containing the weather trends.
+The Flask app listens on port `5000`. The bundled code starts a background fetch thread when the app module loads.
 
-## Running with Docker
-You can also run the application using Docker. Ensure you have Docker installed and run the following commands:
+## JSON endpoints
 
-1. Build the Docker image:
-   ```bash
-   docker build -t weather-monitoring-app .
-   ```
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/weather_summary` | Fetch and return current weather for configured cities |
+| `GET` | `/daily_summary` | Calculate daily aggregates from stored rows |
+| `GET` | `/check_alerts` | Return stored alert records |
+| `GET` | `/weather_trends` | Return stored trend rows |
 
-2. Run the container:
-   ```bash
-   docker run -p 5000:5000 weather-monitoring-app
-   ```
+Example:
 
-## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+```bash
+curl http://127.0.0.1:5000/weather_summary
+```
+
+## Repository notes
+
+The Python app references `frontend/templates/` and `frontend/static/`, but those directories are not included in this repository snapshot; the API routes are the available documented interface. The code also relies on SQLite and starts a scheduler thread inside the web process, so configure a single application worker for local use. A production deployment should use an external scheduler and a database setup designed for multiple workers.
