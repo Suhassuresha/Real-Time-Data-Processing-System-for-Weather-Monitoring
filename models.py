@@ -1,12 +1,42 @@
+from datetime import date, timezone
+
 from flask_sqlalchemy import SQLAlchemy
-from datetime import date
-from datetime import datetime
 
 db = SQLAlchemy()
 
+
+class WeatherObservation(db.Model):
+    __tablename__ = "weather_observations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    city = db.Column(db.String(80), nullable=False, index=True)
+    observed_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    temperature = db.Column(db.Float, nullable=False)
+    feels_like = db.Column(db.Float, nullable=False)
+    humidity = db.Column(db.Integer, nullable=False)
+    wind_speed = db.Column(db.Float, nullable=False)
+    condition = db.Column(db.String(120), nullable=False)
+    icon = db.Column(db.String(12), nullable=True)
+
+    def serialize(self):
+        observed_at = self.observed_at
+        if observed_at.tzinfo is None:
+            observed_at = observed_at.replace(tzinfo=timezone.utc)
+        return {
+            "city": self.city,
+            "observed_at": observed_at.isoformat(),
+            "temperature": self.temperature,
+            "feels_like": self.feels_like,
+            "humidity": self.humidity,
+            "wind_speed": self.wind_speed,
+            "condition": self.condition,
+            "icon": self.icon,
+        }
+
+
 class WeatherSummary(db.Model):
-    __tablename__ = 'weather_summary'
-    
+    """Legacy table retained so existing installations can keep their data."""
+    __tablename__ = "weather_summary"
     id = db.Column(db.Integer, primary_key=True)
     city = db.Column(db.String(50), nullable=False)
     date = db.Column(db.Date, nullable=False)
@@ -14,65 +44,46 @@ class WeatherSummary(db.Model):
     max_temp = db.Column(db.Float, nullable=False)
     min_temp = db.Column(db.Float, nullable=False)
     condition = db.Column(db.String(50), nullable=False)
-    humidity = db.Column(db.Float, nullable=False)  # New field for humidity
-    wind_speed = db.Column(db.Float, nullable=False)  # New field for wind speed
-    
-    def __repr__(self):
-        return f'<WeatherSummary {self.city} on {self.date}>'
+    humidity = db.Column(db.Float, nullable=False)
+    wind_speed = db.Column(db.Float, nullable=False)
 
 
 class WeatherTrends(db.Model):
-    __tablename__ = 'weather_trends'
-
-    id = db.Column(db.Integer, primary_key=True, nullable=False)
+    __tablename__ = "weather_trends"
+    id = db.Column(db.Integer, primary_key=True)
     city = db.Column(db.String(50), nullable=False)
     trend_date = db.Column(db.Date, nullable=False)
     avg_temp = db.Column(db.Float, nullable=False)
     condition = db.Column(db.String(50), nullable=False)
 
-    def __repr__(self):
-        return f'<WeatherTrends {self.city} on {self.trend_date}>'
 
 class DailySummary(db.Model):
-    __tablename__ = 'daily_summary'
-    
+    __tablename__ = "daily_summary"
     id = db.Column(db.Integer, primary_key=True)
-    city = db.Column(db.String(50), nullable=False)
+    city = db.Column(db.String(80), nullable=False)
     date = db.Column(db.Date, default=date.today, nullable=False)
     avg_temp = db.Column(db.Float, nullable=False)
     max_temp = db.Column(db.Float, nullable=False)
     min_temp = db.Column(db.Float, nullable=False)
-    condition = db.Column(db.String(100), nullable=False)
+    condition = db.Column(db.String(120), nullable=False)
 
-    def __repr__(self):
-        return f'<DailySummary {self.city} - {self.date}>'
-    
+
 class AlertThreshold(db.Model):
-    __tablename__ = 'alert_thresholds'
-
+    __tablename__ = "alert_thresholds"
     id = db.Column(db.Integer, primary_key=True)
-    city = db.Column(db.String(50), nullable=False)
-    max_temp = db.Column(db.Float, nullable=False)  # Max temperature threshold
-    min_temp = db.Column(db.Float, nullable=True)   # Optional min temperature threshold
-    condition = db.Column(db.String(100), nullable=True)  # Optional condition threshold
+    city = db.Column(db.String(80), nullable=False, unique=True, index=True)
+    max_temp = db.Column(db.Float, nullable=False)
+    min_temp = db.Column(db.Float, nullable=True)
+    condition = db.Column(db.String(100), nullable=True)
 
-    def __repr__(self):
-        return f'<AlertThreshold {self.city}: max_temp={self.max_temp}>'
-    
+
 class Alert(db.Model):
-    __tablename__ = 'alerts'
-
+    __tablename__ = "alerts"
     id = db.Column(db.Integer, primary_key=True)
-    city = db.Column(db.String(50), nullable=False)
+    city = db.Column(db.String(80), nullable=False, index=True)
     message = db.Column(db.String(255), nullable=False)
-    timestamp = db.Column(db.DateTime, default=db.func.current_timestamp())  # Automatically adds a timestamp
+    timestamp = db.Column(db.DateTime, server_default=db.func.current_timestamp(), nullable=False)
 
     def serialize(self):
-        return {
-            'city': self.city,
-            'message': self.message,
-            'timestamp': self.timestamp.isoformat()
-        }
-
-    def __repr__(self):
-        return f'<Alert {self.city}: {self.message}>'
+        return {"id": self.id, "city": self.city, "message": self.message,
+                "timestamp": self.timestamp.isoformat()}

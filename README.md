@@ -1,62 +1,87 @@
-# Real-Time Weather Monitoring
+# Skywatch Weather Monitoring
 
-A Flask and SQLite project that fetches current weather from OpenWeatherMap for six Indian cities, stores daily summaries, and exposes JSON endpoints for current conditions, summaries, alerts, and trends.
+A small Flask dashboard and JSON API for collecting and monitoring current weather in Indian cities. Readings are appended to SQLite, so daily summaries and trend charts reflect the observations the app has actually collected.
 
 ## Features
 
-- Fetch current temperature, feels-like temperature, humidity, wind speed, and conditions.
-- Store weather summaries in SQLite through SQLAlchemy models.
-- Calculate daily aggregates and return stored alert and trend data.
-- Run a background fetch loop at a configurable interval.
+- Current temperature, feels-like temperature, humidity, wind, and conditions for six cities.
+- Configurable background polling and manual refresh.
+- Timestamped observation history with daily minimum, average, maximum, and dominant condition.
+- Daily average temperature trends for a selected period.
+- Per-city high/low temperature and condition rules, with recent matching alerts.
+- Responsive dashboard that displays provider and configuration errors.
+- Existing `/weather_summary`, `/daily_summary`, `/check_alerts`, and `/weather_trends` routes remain available.
 
-## Requirements and setup
+## Requirements
 
-Requirements: Python, pip, and an OpenWeatherMap API key.
+Python 3.10 or later and an active OpenWeatherMap API key.
 
 ```bash
-git clone https://github.com/Suhassuresha/Real-Time-Data-Processing-System-for-Weather-Monitoring.git
-cd Real-Time-Data-Processing-System-for-Weather-Monitoring
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install Flask Flask-SQLAlchemy Flask-Migrate Flask-Cors python-dotenv requests
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-Set configuration in your environment (or a local `.env` file):
+Create a `.env` file in this directory:
 
 ```dotenv
 API_KEY=your_openweathermap_api_key
 DATABASE_URL=sqlite:///realdata.db
 FETCH_INTERVAL=300
+CITIES=Delhi,Mumbai,Chennai,Bengaluru,Kolkata,Hyderabad
 ```
 
-Keep API keys private and do not commit them. `FETCH_INTERVAL` is in seconds; the default is 300 seconds.
+Keep `.env` private. `FETCH_INTERVAL` is in seconds and is clamped to 30 seconds through 24 hours. The default database is a local SQLite file.
 
 ## Run
 
-The Python files use package-relative imports. Rename the cloned directory to a valid Python package name, then run it from the parent directory:
-
 ```bash
-mv Real-Time-Data-Processing-System-for-Weather-Monitoring weather_monitoring
-python -m weather_monitoring.app
+python run.py
 ```
 
-The Flask app listens on port `5000`. The bundled code starts a background fetch thread when the app module loads.
+Open <http://127.0.0.1:5000>. The app creates its tables on startup and begins polling in the background. Use `python run.py --no-fetch` to run without background polling; the dashboard’s Refresh data button still performs a manual fetch. Optional flags: `--host` and `--port`.
 
-## JSON endpoints
+The polling thread is intended for local, single-process use. For a multi-worker deployment, run the scheduler as a separate process and start the Flask app without `start_background`.
 
-| Method | Path | Purpose |
+## API
+
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/weather_summary` | Fetch and return current weather for configured cities |
-| `GET` | `/daily_summary` | Calculate daily aggregates from stored rows |
-| `GET` | `/check_alerts` | Return stored alert records |
-| `GET` | `/weather_trends` | Return stored trend rows |
+| `GET` | `/api/health` | App and provider configuration status |
+| `GET` | `/api/weather` | Latest stored reading for each city |
+| `POST` | `/api/weather/refresh` | Fetch and save current readings |
+| `GET` | `/api/history?city=Delhi&days=7` | Timestamped observations, up to 90 days |
+| `GET` | `/api/daily-summary?days=7` | Daily aggregates from observations |
+| `GET` | `/api/trends?days=7` | Per-city daily average series |
+| `GET` | `/api/alerts` | Latest 100 alerts |
+| `DELETE` | `/api/alerts` | Clear alert records |
+| `GET` / `PUT` | `/api/thresholds` | List or save a city rule |
+| `DELETE` | `/api/thresholds/<city>` | Remove a city rule |
 
-Example:
+Example rule:
 
 ```bash
-curl http://127.0.0.1:5000/weather_summary
+curl -X PUT http://127.0.0.1:5000/api/thresholds \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"Delhi","max_temp":38,"min_temp":5,"condition":"storm"}'
 ```
 
-## Repository notes
+Successful readings are stored as observations. Failed provider requests are reported to the dashboard, and a rejected or inactive API key is identified without exposing the key in logs or responses. Alert repeats for the same city/message are suppressed for six hours.
 
-The Python app references `frontend/templates/` and `frontend/static/`, but those directories are not included in this repository snapshot; the API routes are the available documented interface. The code also relies on SQLite and starts a scheduler thread inside the web process, so configure a single application worker for local use. A production deployment should use an external scheduler and a database setup designed for multiple workers.
+## Data and upgrades
+
+The app adds a `weather_observations` table on startup and leaves the old `weather_summary` table in place so existing databases remain readable. Historical trend data starts accumulating after launch; old single-row daily records are not treated as timestamped observations.
+
+## Search weather worldwide
+
+Use **Search any city** in the overview to look up a city outside the monitored list. Enter a city name and, when useful, its two-letter country code (for example `Tokyo, JP` or `Paris, FR`). Results update the featured weather panel with the city's current temperature, condition, feels-like temperature, humidity, wind, and local time. One-off searches are not added to the saved monitoring list or alert rules.
+
+The lookup endpoint is `GET /api/weather/search?q=Tokyo%2C%20JP`.
+
+## Deploy to Vercel
+
+The repository includes a Flask WSGI entry point in `index.py` and Vercel settings in `vercel.json`. Import the repository into Vercel and set `API_KEY` in the project's Environment Variables to an active OpenWeatherMap key. Do not commit `.env` or the key to GitHub. The application disables the local background polling thread on Vercel; use the dashboard refresh or city search to fetch live weather.
+
+For a quick demo, the Vercel deployment uses a temporary SQLite database under `/tmp`. Vercel instances can be replaced or scaled independently, so historical readings and alert rules are not durable there. Set `DATABASE_URL` to a managed PostgreSQL database before relying on saved history or alerts.
+
+Live dashboard: to be added after the first deployment.
