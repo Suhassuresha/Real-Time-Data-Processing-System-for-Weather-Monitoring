@@ -23,27 +23,50 @@
       </nav>
       <div class="sidebar-bottom"><div class="side-label">DATA SOURCE</div><div class="source"><span class="source-dot" id="source-dot"></span><span><b>OpenWeatherMap</b><small id="source-state">Checking connection</small></span></div><div class="sidebar-note">Local monitoring for<br>Indian metro cities</div></div>
     </aside>
+
     <main class="main">
       <header class="topbar"><div class="crumb">Weather <span>/</span> <b id="view-name">Overview</b></div><div class="top-actions"><span class="updated" id="updated-at">Waiting for first reading</span><button class="refresh-btn" id="refresh"><span>↻</span> Refresh data</button><div class="avatar">SW</div></div></header>
       <section class="content">
         <section class="view active" id="overview-view">
-          <section class="city-hero" id="city-hero" data-temp-band="mild" data-condition="clear" aria-label="Selected city weather"><div class="hero-overlay"></div><div class="hero-content">
-            <div class="hero-toolbar"><div><div class="hero-kicker"><span></span> LIVE CITY WEATHER</div><h1 id="hero-city">Loading city…</h1><p id="hero-region">Current conditions across India</p></div>
-              <div class="hero-controls"><label class="hero-city-picker"><span>FEATURED CITY</span><select id="featured-city" aria-label="Featured weather city"></select></label><form class="city-search" id="city-search-form" role="search"><label for="city-search-input">SEARCH ANY CITY</label><div class="city-search-row"><input id="city-search-input" name="city" type="search" maxlength="120" placeholder="e.g. Paris, FR" autocomplete="off" required><button type="submit" id="city-search-submit" aria-label="Search city weather">Search</button></div></form></div>
+          <section class="city-hero" id="city-hero" data-temp-band="mild" data-condition="clear" aria-label="Selected city weather">
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-toolbar">
+                <div><div class="hero-kicker"><span></span> LIVE CITY WEATHER</div><h1 id="hero-city">Loading city…</h1><p id="hero-region">Current conditions across India</p></div>
+                <div class="hero-controls">
+                  <label class="hero-city-picker"><span>FEATURED CITY</span><select id="featured-city" aria-label="Featured weather city"></select></label>
+                  <form class="city-search" id="city-search-form" role="search"><label for="city-search-input">SEARCH ANY CITY</label><div class="city-search-row"><input id="city-search-input" name="city" type="search" maxlength="120" placeholder="e.g. Paris, FR" autocomplete="off" required><button type="submit" id="city-search-submit" aria-label="Search city weather">Search</button></div></form>
+                </div>
+              </div>
+              <div class="hero-weather">
+                <div class="hero-reading"><span class="hero-temperature" id="hero-temperature">--°</span><div class="hero-condition"><span class="hero-weather-icon" id="hero-icon">◌</span><div><b id="hero-description">Gathering conditions</b><small id="hero-feels-like">Feels like —</small></div></div></div>
+                <div class="hero-clock"><span id="hero-local-time">--:--</span><small id="hero-timezone-label">Local time</small></div>
+              </div>
+              <div class="hero-metrics">
+                <div class="hero-metric"><span>FEELS LIKE</span><b id="hero-metric-feels">—</b></div>
+                <div class="hero-metric"><span>HUMIDITY</span><b id="hero-humidity">—</b></div>
+                <div class="hero-metric"><span>WIND SPEED</span><b id="hero-wind">—</b></div>
+                <div class="hero-metric"><span>OBSERVED</span><b id="hero-observed">—</b></div>
+              </div>
             </div>
-            <div class="hero-weather"><div class="hero-reading"><span class="hero-temperature" id="hero-temperature">--°</span><div class="hero-condition"><span class="hero-weather-icon" id="hero-icon">◌</span><div><b id="hero-description">Gathering conditions</b><small id="hero-feels-like">Feels like —</small></div></div></div><div class="hero-clock"><span id="hero-local-time">--:--</span><small id="hero-timezone-label">Local time</small></div></div>
-            <div class="hero-metrics"><div class="hero-metric"><span>FEELS LIKE</span><b id="hero-metric-feels">—</b></div><div class="hero-metric"><span>HUMIDITY</span><b id="hero-humidity">—</b></div><div class="hero-metric"><span>WIND SPEED</span><b id="hero-wind">—</b></div><div class="hero-metric"><span>OBSERVED</span><b id="hero-observed">—</b></div></div>
-          </div></section>
-          <div id="notice" class="notice hidden" role="status"></div><div class="section-heading"><div><h2>Current conditions</h2><span class="subtle" id="city-total">0 cities</span></div><span class="unit-label">TEMPERATURE · °C</span></div>
+          </section>
+          <div id="notice" class="notice hidden" role="status"></div>
+          <div class="section-heading"><div><h2>Current conditions</h2><span class="subtle" id="city-total">0 cities</span></div><span class="unit-label">TEMPERATURE · °C</span></div>
           <div class="weather-grid" id="weather-grid"><div class="loading-card">Fetching the latest weather…</div></div>
-          <div class="lower-grid"><section class="panel chart-panel"><div class="panel-heading"><div><h2>Temperature trend</h2><p>Daily average over the last 7 days</p></div><select id="trend-city" aria-label="City for temperature trend"></select></div><div class="chart-wrap" id="chart-wrap"><canvas id="trend-chart" aria-label="Temperature trend chart"></canvas><div class="chart-empty" id="chart-empty">More readings will build your trend.</div></div><div class="chart-legend"><span><i></i> Daily average temperature</span><span id="trend-range">LAST 7 DAYS</span></div></section>
-            <section class="panel snapshot-panel"><div class="panel-heading"><div><h2>Today’s snapshot</h2><p>Summary from stored readings</p></div><span class="mini-icon">▦</span></div><div id="snapshot-list" class="snapshot-list"><div class="empty-inline">Waiting for observations</div></div><button class="text-link" data-view="history">Explore full history <span>→</span></button></section></div>
+          <div class="lower-grid">
+            <section class="panel chart-panel"><div class="panel-heading"><div><h2>Temperature trend</h2><p>Daily average over the last 7 days</p></div><select id="trend-city" aria-label="City for temperature trend"></select></div><div class="chart-wrap" id="chart-wrap"><canvas id="trend-chart" aria-label="Temperature trend chart"></canvas><div class="chart-empty" id="chart-empty">More readings will build your trend.</div></div><div class="chart-legend"><span><i></i> Daily average temperature</span><span id="trend-range">LAST 7 DAYS</span></div></section>
+            <section class="panel snapshot-panel"><div class="panel-heading"><div><h2>Today’s snapshot</h2><p>Summary from stored readings</p></div><span class="mini-icon">▦</span></div><div id="snapshot-list" class="snapshot-list"><div class="empty-inline">Waiting for observations</div></div><button class="text-link" data-view="history">Explore full history <span>→</span></button></section>
+          </div>
         </section>
-        <section class="view" id="history-view"><div class="page-heading"><div><div class="eyebrow">OBSERVATION ARCHIVE</div><h1>Trends & history</h1><p>Explore saved weather readings and daily summaries.</p></div><label class="range-select">PERIOD<select id="history-days"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label></div>
+
+        <section class="view" id="history-view">
+          <div class="page-heading"><div><div class="eyebrow">OBSERVATION ARCHIVE</div><h1>Trends & history</h1><p>Explore saved weather readings and daily summaries.</p></div><label class="range-select">PERIOD<select id="history-days"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label></div>
           <section class="panel history-chart-panel"><div class="panel-heading"><div><h2>Daily temperature averages</h2><p>Based on readings collected by the app</p></div><select id="history-city" aria-label="Filter history by city"><option value="">All cities</option></select></div><div class="history-chart" id="history-chart"></div></section>
           <section class="panel table-panel"><div class="panel-heading"><div><h2>Daily summaries</h2><p>Minimum, average, and maximum temperatures</p></div><span class="row-meta" id="summary-count">0 DAYS</span></div><div class="table-scroll"><table><thead><tr><th>DATE</th><th>CITY</th><th>CONDITION</th><th>LOW</th><th>AVERAGE</th><th>HIGH</th><th>READINGS</th></tr></thead><tbody id="summary-table"><tr><td colspan="7" class="empty-cell">No historical observations yet.</td></tr></tbody></table></div></section>
         </section>
-        <section class="view" id="alerts-view"><div class="page-heading"><div><div class="eyebrow">PERSONALIZED NOTIFICATIONS</div><h1>Alerts & rules</h1><p>Set temperature or condition limits for a city.</p></div></div>
+
+        <section class="view" id="alerts-view">
+          <div class="page-heading"><div><div class="eyebrow">PERSONALIZED NOTIFICATIONS</div><h1>Alerts & rules</h1><p>Set temperature or condition limits for a city.</p></div></div>
           <div class="alerts-layout"><section class="panel rule-panel"><div class="panel-heading"><div><h2>Create a monitoring rule</h2><p>Alerts are checked each time weather data is collected.</p></div><span class="mini-icon">⌘</span></div><form id="threshold-form"><label>City<select name="city" id="rule-city" required></select></label><div class="form-row"><label>High temperature <span>°C</span><input name="max_temp" type="number" step="0.1" value="35" required></label><label>Low temperature <span>°C</span><input name="min_temp" type="number" step="0.1" placeholder="Optional"></label></div><label>Condition contains <span class="optional">OPTIONAL</span><input name="condition" maxlength="100" placeholder="e.g. rain, storm, snow"></label><button type="submit" class="primary-btn">Save monitoring rule <span>→</span></button><div class="form-message" id="form-message" role="status"></div></form><div class="rules-list" id="rules-list"></div></section>
             <section class="panel alert-panel"><div class="panel-heading"><div><h2>Recent alerts</h2><p>Most recent weather rule matches</p></div><button class="clear-btn" id="clear-alerts">Clear alerts</button></div><div id="alerts-list" class="alerts-list"><div class="empty-state"><span>◌</span><b>No alerts yet</b><p>When a reading matches one of your rules, it will show up here.</p></div></div></section></div>
         </section>
