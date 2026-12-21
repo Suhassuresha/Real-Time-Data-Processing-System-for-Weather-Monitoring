@@ -15,7 +15,6 @@ def load_config():
         # Set DATABASE_URL to managed Postgres when durable history is required.
         database_url = "sqlite:////tmp/skywatch-weather.db" if os.getenv("VERCEL") else "sqlite:///realdata.db"
     return {
-        "OPENWEATHER_API_KEY": os.getenv("API_KEY", "").strip(),
         "SQLALCHEMY_DATABASE_URI": database_url,
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "FETCH_INTERVAL": interval,

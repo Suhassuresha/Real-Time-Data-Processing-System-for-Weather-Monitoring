@@ -37,12 +37,16 @@ def create_app(start_background=False):
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "provider_configured": bool(app.config.get("OPENWEATHER_API_KEY")),
+        return jsonify({"status": "ok", "provider_configured": True, "provider": "Open-Meteo",
                         "cities": app.config["CITIES"], "fetch_interval": app.config["FETCH_INTERVAL"]})
 
     @app.get("/api/weather")
     def current_weather():
-        return jsonify({"cities": latest_weather(), "errors": []})
+        cities = latest_weather()
+        if not cities:
+            result = fetch_and_store_weather()
+            return jsonify(result)
+        return jsonify({"cities": cities, "errors": []})
 
     @app.get("/api/weather/search")
     def search_weather():

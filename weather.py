@@ -13,6 +13,8 @@ from .models import Alert, AlertThreshold, WeatherObservation, db
 
 log = logging.getLogger(__name__)
 WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
+GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 DEFAULT_CITIES = ["Delhi", "Mumbai", "Chennai", "Bengaluru", "Kolkata", "Hyderabad"]
 _scheduler_lock = threading.Lock()
 _scheduler_started = False
@@ -42,39 +44,17 @@ def _alert_for(city, reading):
 
 def fetch_and_store_weather():
     """Fetch current conditions once per configured city and append successful observations."""
-    api_key = current_app.config.get("OPENWEATHER_API_KEY")
-    if not api_key:
-        return {"cities": [], "errors": ["OpenWeatherMap API key is missing. Add API_KEY to .env and restart."]}
-
     cities, errors = [], []
     for city in configured_cities():
         try:
-            response = requests.get(WEATHER_URL, params={"q": city, "appid": api_key, "units": "metric"}, timeout=12)
-            if response.status_code == 401:
-                errors.append("OpenWeatherMap rejected the API key (401). Check that it is valid and active.")
-                break
-            if response.status_code == 404:
-                errors.append(f"OpenWeatherMap could not find {city}.")
-                continue
-            response.raise_for_status()
-            data = response.json()
-            main = data["main"]
-            condition = data["weather"][0]
-            reading = {
-                "city": city,
-                "observed_at": datetime.utcfromtimestamp(data.get("dt", time.time())),
-                "temperature": float(main["temp"]),
-                "feels_like": float(main.get("feels_like", main["temp"])),
-                "humidity": int(main["humidity"]),
-                "wind_speed": float(data.get("wind", {}).get("speed", 0)),
-                "condition": condition.get("description", "Unknown").capitalize(),
-                "icon": condition.get("icon"),
-            }
+            reading = _open_meteo_city(city, country_code="IN")
             db.session.add(WeatherObservation(**reading))
             _alert_for(city, reading)
             cities.append({**reading, "observed_at": reading["observed_at"].isoformat()})
         except requests.Timeout:
             errors.append(f"Weather request timed out for {city}.")
+        except LookupError as exc:
+            errors.append(str(exc))
         except requests.RequestException as exc:
             code = getattr(getattr(exc, "response", None), "status_code", None)
             errors.append(f"Weather provider request failed for {city}" + (f" (HTTP {code})." if code else "."))
@@ -95,28 +75,82 @@ def search_city_weather(city):
     query = str(city or "").strip()
     if not query or len(query) > 120:
         raise ValueError("Enter a city name, optionally followed by its country code.")
-    api_key = current_app.config.get("OPENWEATHER_API_KEY")
-    if not api_key:
-        raise RuntimeError("OpenWeatherMap API key is not configured.")
-    response = requests.get(WEATHER_URL, params={"q": query, "appid": api_key, "units": "metric"}, timeout=12)
-    if response.status_code == 404:
-        raise LookupError(f"Could not find ‘{query}’. Try adding a country code, such as ‘Paris, FR’.")
+    result = requests.get(GEOCODING_URL, params={"name": query, "count": 1, "language": "en", "format": "json"}, timeout=12)
+    result.raise_for_status()
+    places = result.json().get("results") or []
+    if not places:
+        raise LookupError(f"Could not find ‘{query}’. Try adding a country name, such as ‘Paris, France’.")
+    place = places[0]
+    response = requests.get(FORECAST_URL, params={
+        "latitude": place["latitude"], "longitude": place["longitude"],
+        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code",
+        "timezone": "auto",
+    }, timeout=12)
     response.raise_for_status()
-    data = response.json()
-    main = data["main"]
-    condition = data["weather"][0]
+    current = response.json()["current"]
+    observed = datetime.fromisoformat(current["time"])
+    offset = int(response.json().get("utc_offset_seconds", 0))
+    observed_utc = (observed - timedelta(seconds=offset)).replace(tzinfo=timezone.utc)
     return {
-        "city": data.get("name", query),
-        "country": data.get("sys", {}).get("country", ""),
-        "temperature": float(main["temp"]),
-        "feels_like": float(main.get("feels_like", main["temp"])),
-        "humidity": int(main["humidity"]),
-        "wind_speed": float(data.get("wind", {}).get("speed", 0)),
-        "condition": condition.get("description", "Unknown").capitalize(),
-        "icon": condition.get("icon"),
-        "observed_at": datetime.fromtimestamp(data.get("dt", time.time()), timezone.utc).isoformat(),
-        "timezone_offset": int(data.get("timezone", 0)),
+        "city": place.get("name", query), "country": place.get("country_code", ""),
+        "temperature": float(current["temperature_2m"]),
+        "feels_like": float(current["apparent_temperature"]),
+        "humidity": int(current["relative_humidity_2m"]),
+        "wind_speed": float(current["wind_speed_10m"]) / 3.6,
+        "condition": _weather_description(current["weather_code"]),
+        "icon": None, "observed_at": observed_utc.isoformat(), "timezone_offset": offset,
     }
+
+
+def _open_meteo_city(city, country_code=None):
+    place = {"name": city}
+    if country_code:
+        response = requests.get(GEOCODING_URL, params={"name": city, "count": 5, "language": "en", "format": "json"}, timeout=12)
+        response.raise_for_status()
+        matches = response.json().get("results") or []
+        place = next((item for item in matches if item.get("country_code") == country_code), None)
+        if place is None:
+            raise LookupError(f"Could not locate {city} in {country_code}.")
+    else:
+        response = requests.get(GEOCODING_URL, params={"name": city, "count": 1, "language": "en", "format": "json"}, timeout=12)
+        response.raise_for_status()
+        place = next(iter(response.json().get("results") or []), None)
+        if place is None:
+            raise LookupError(f"Could not find {city}.")
+    result = requests.get(FORECAST_URL, params={
+        "latitude": place["latitude"], "longitude": place["longitude"],
+        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code",
+        "timezone": "auto",
+    }, timeout=12)
+    result.raise_for_status()
+    payload = result.json()
+    current = payload["current"]
+    observed = datetime.fromisoformat(current["time"])
+    offset = int(payload.get("utc_offset_seconds", 0))
+    return {
+        "city": city, "observed_at": (observed - timedelta(seconds=offset)).replace(tzinfo=timezone.utc),
+        "temperature": float(current["temperature_2m"]), "feels_like": float(current["apparent_temperature"]),
+        "humidity": int(current["relative_humidity_2m"]), "wind_speed": float(current["wind_speed_10m"]) / 3.6,
+        "condition": _weather_description(current["weather_code"]), "icon": None,
+    }
+
+
+def _weather_description(code):
+    if code == 0:
+        return "Clear sky"
+    if code in (1, 2, 3):
+        return "Mainly clear" if code == 1 else "Partly cloudy" if code == 2 else "Overcast"
+    if code in (45, 48):
+        return "Fog"
+    if code in (51, 53, 55, 56, 57):
+        return "Drizzle"
+    if code in (61, 63, 65, 66, 67, 80, 81, 82):
+        return "Rain"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "Snow"
+    if code in (95, 96, 99):
+        return "Thunderstorm"
+    return "Unknown"
 
 
 def latest_weather():

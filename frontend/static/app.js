@@ -144,7 +144,7 @@ async function loadWeather() {
   state.pollMs = Math.max(30000, Number(health.fetch_interval || 300) * 1000);
   const dot = $("#source-dot");
   dot.className = `source-dot ${health.provider_configured ? "ok" : "bad"}`;
-  $("#source-state").textContent = health.provider_configured ? "Key configured" : "API key missing";
+  $("#source-state").textContent = health.provider || (health.provider_configured ? "Weather live" : "Provider unavailable");
   const data = await get("/api/weather");
   state.cities = data.cities || [];
   renderWeather(); fillCitySelects();

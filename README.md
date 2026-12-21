@@ -14,7 +14,7 @@ A small Flask dashboard and JSON API for collecting and monitoring current weath
 
 ## Requirements
 
-Python 3.10 or later and an active OpenWeatherMap API key.
+Python 3.10 or later. Live weather uses the Open-Meteo geocoding and forecast APIs; no API key is required.
 
 ```bash
 python -m venv .venv
@@ -25,7 +25,6 @@ pip install -r requirements.txt
 Create a `.env` file in this directory:
 
 ```dotenv
-API_KEY=your_openweathermap_api_key
 DATABASE_URL=sqlite:///realdata.db
 FETCH_INTERVAL=300
 CITIES=Delhi,Mumbai,Chennai,Bengaluru,Kolkata,Hyderabad
@@ -66,7 +65,7 @@ curl -X PUT http://127.0.0.1:5000/api/thresholds \
   -d '{"city":"Delhi","max_temp":38,"min_temp":5,"condition":"storm"}'
 ```
 
-Successful readings are stored as observations. Failed provider requests are reported to the dashboard, and a rejected or inactive API key is identified without exposing the key in logs or responses. Alert repeats for the same city/message are suppressed for six hours.
+Successful readings are stored as observations. Failed provider requests are reported to the dashboard. Alert repeats for the same city/message are suppressed for six hours.
 
 ## Data and upgrades
 
@@ -80,8 +79,8 @@ The lookup endpoint is `GET /api/weather/search?q=Tokyo%2C%20JP`.
 
 ## Deploy to Vercel
 
-The repository includes a Flask WSGI entry point in `index.py` and Vercel settings in `vercel.json`. Import the repository into Vercel and set `API_KEY` in the project's Environment Variables to an active OpenWeatherMap key. Do not commit `.env` or the key to GitHub. The application disables the local background polling thread on Vercel; use the dashboard refresh or city search to fetch live weather.
+The repository includes a Flask WSGI entry point in `index.py` and Vercel settings in `vercel.json`. Import the repository into Vercel. No weather API key is required. The app disables local background polling on Vercel and fetches current readings on page load, refresh, and city search.
 
 For a quick demo, the Vercel deployment uses a temporary SQLite database under `/tmp`. Vercel instances can be replaced or scaled independently, so historical readings and alert rules are not durable there. Set `DATABASE_URL` to a managed PostgreSQL database before relying on saved history or alerts.
 
-Live dashboard: to be added after the first deployment.
+Live dashboard: https://real-time-data-processing-system-fo-eta.vercel.app/
