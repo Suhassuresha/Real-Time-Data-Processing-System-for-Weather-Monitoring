@@ -16,7 +16,6 @@ def create_app(start_background=False):
     app = Flask(__name__, static_folder=os.path.join(base_dir, "frontend/static"),
                 template_folder=os.path.join(base_dir, "frontend/templates"))
     app.config.update(load_config())
-    os.makedirs(app.instance_path, exist_ok=True)
     database_url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
     if database_url.drivername.startswith("sqlite") and database_url.database not in (None, ":memory:"):
         database_file = os.path.expanduser(database_url.database)
